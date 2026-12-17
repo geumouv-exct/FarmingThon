@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!care/
+!care/web/
+!care/web/**
+!care/shared/
+!care/shared/**
+!care/server/
+!care/server/demo-gateway.mjs
+!care/demo_api.py
+!care/requirements-demo.txt
+!care/deploy/
+!care/deploy/Dockerfile

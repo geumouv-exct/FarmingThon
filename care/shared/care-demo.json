@@ -1,0 +1,62 @@
+{
+  "seniors": {
+    "kim-youngsoon": {
+      "name": "김영순",
+      "age": 78,
+      "gender": "여성",
+      "defaultScenario": "warning",
+      "previousScores": [76, 78, 75, 73, 77, 72, 75, 74, 73, 71, 68, 55, 49, 42]
+    },
+    "lee-jeongja": {
+      "name": "이정자",
+      "age": 74,
+      "gender": "여성",
+      "defaultScenario": "attention",
+      "previousScores": [68, 70, 71, 72, 69, 72, 70, 73, 71, 70, 68, 67, 64, 61]
+    },
+    "park-youngsu": {
+      "name": "박영수",
+      "age": 81,
+      "gender": "남성",
+      "defaultScenario": "normal",
+      "previousScores": [72, 74, 77, 76, 74, 76, 75, 77, 76, 78, 76, 75, 77, 76]
+    }
+  },
+  "questions": [
+    {"question": "오늘 식사는 잘 챙겨 드셨어요?", "signal": "식사"},
+    {"question": "몸에 불편하신 곳이 있어요?", "signal": "통증"},
+    {"question": "오늘 밖에 나가보셨어요?", "signal": "외출"}
+  ],
+  "scenarios": {
+    "normal": {
+      "title": "정상 · 평소와 같음",
+      "answers": [
+        {"text": "아침을 잘 챙겨 먹었어요.", "level": "normal", "score": 75},
+        {"text": "오늘은 특별히 불편한 곳이 없어요.", "level": "normal", "score": 75},
+        {"text": "아침에 동네를 한 바퀴 걸었어요.", "level": "normal", "score": 75}
+      ]
+    },
+    "attention": {
+      "title": "관심 · 한 끼 거름",
+      "answers": [
+        {"text": "오늘은 입맛이 없어 아침을 한 끼 걸렀어요.", "level": "attention", "score": 55},
+        {"text": "불편한 곳은 없어요.", "level": "normal", "score": 75},
+        {"text": "오후에 가볍게 산책했어요.", "level": "normal", "score": 75}
+      ]
+    },
+    "warning": {
+      "title": "주의 · 식사·외출 변화",
+      "answers": [
+        {"text": "입맛이 없어서 아침을 걸렀어요.", "level": "attention", "score": 55},
+        {"text": "무릎이 아파서 오래 걷기가 힘들어요.", "level": "attention", "score": 46},
+        {"text": "무릎 때문에 사흘째 집에만 있었어요.", "level": "warning", "score": 38}
+      ]
+    }
+  },
+  "actions": {
+    "normal": [],
+    "attention": ["다음 통화에서 재확인", "전화 확인"],
+    "warning": ["전화 확인", "방문 일정 앞당김", "복지서비스 안내"],
+    "urgent": ["전화 확인", "방문 일정 앞당김"]
+  }
+}
