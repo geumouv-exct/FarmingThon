@@ -1,0 +1,76 @@
+{
+  "region": "서울특별시 중구 (시연용 가상 배치)",
+  "mapCenter": {
+    "lat": 37.5605,
+    "lng": 126.9965,
+    "zoom": 14
+  },
+  "stations119": [
+    {
+      "id": "sindang-119",
+      "name": "신당119안전센터",
+      "unitCode": "중부-구급1호",
+      "address": "서울 중구 다산로8길 2",
+      "lat": 37.5529,
+      "lng": 127.0102
+    },
+    {
+      "id": "hoehyeon-119",
+      "name": "회현119안전센터",
+      "unitCode": "중부-구급2호",
+      "address": "서울 중구 소공로 30",
+      "lat": 37.5582,
+      "lng": 126.9818
+    },
+    {
+      "id": "chungmuro-119",
+      "name": "충무로119안전센터",
+      "unitCode": "중부-구급3호",
+      "address": "서울 중구 충무로 11",
+      "lat": 37.5624,
+      "lng": 126.9936
+    },
+    {
+      "id": "euljiro-119",
+      "name": "을지로119안전센터",
+      "unitCode": "중부-구급4호",
+      "address": "서울 중구 을지로45길 43",
+      "lat": 37.5658,
+      "lng": 127.0108
+    },
+    {
+      "id": "muhak-119",
+      "name": "무학119안전센터",
+      "unitCode": "중부-구급5호",
+      "address": "서울 중구 퇴계로 394",
+      "lat": 37.5650,
+      "lng": 127.0156
+    }
+  ],
+  "seniorLocations": {
+    "kim-youngsoon": {
+      "seniorId": "kim-youngsoon",
+      "name": "김영순",
+      "age": 78,
+      "virtualAddress": "서울 중구 약수동 (시연 가상 위치)",
+      "lat": 37.5562,
+      "lng": 127.0135
+    },
+    "lee-jeongja": {
+      "seniorId": "lee-jeongja",
+      "name": "이정자",
+      "age": 74,
+      "virtualAddress": "서울 중구 중림동 (시연 가상 위치)",
+      "lat": 37.5596,
+      "lng": 126.9735
+    },
+    "park-youngsu": {
+      "seniorId": "park-youngsu",
+      "name": "박영수",
+      "age": 81,
+      "virtualAddress": "서울 중구 을지로3가 (시연 가상 위치)",
+      "lat": 37.5658,
+      "lng": 126.9922
+    }
+  }
+}
