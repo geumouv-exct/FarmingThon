@@ -1,0 +1,69 @@
+x-web: &web
+  build:
+    context: ../..
+    dockerfile: care/deploy/Dockerfile
+    target: web
+  environment: &web-env
+    CARE_API_ORIGIN: http://api:8000
+  depends_on:
+    api:
+      condition: service_healthy
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:4173/api/config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+  restart: unless-stopped
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: care/deploy/Dockerfile
+      target: api
+    environment:
+      CARE_PUBLIC_URL: ${CARE_SENIOR_ORIGIN:?Set the smartphone site origin}
+    volumes:
+      - sqlite-data:/data
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/config', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  desktop:
+    <<: *web
+    environment:
+      <<: *web-env
+      CARE_VIEW: desktop
+
+  senior:
+    <<: *web
+    environment:
+      <<: *web-env
+      CARE_VIEW: senior
+
+  edge:
+    image: caddy:2-alpine
+    environment:
+      CARE_DESKTOP_ORIGIN: ${CARE_DESKTOP_ORIGIN:?Set the desktop site origin}
+      CARE_SENIOR_ORIGIN: ${CARE_SENIOR_ORIGIN:?Set the smartphone site origin}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      desktop:
+        condition: service_healthy
+      senior:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  sqlite-data:
+  caddy-data:
+  caddy-config:

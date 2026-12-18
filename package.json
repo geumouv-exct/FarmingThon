@@ -1,0 +1,30 @@
+{
+  "name": "donghaeng-care",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "cd care/web && vite build --outDir ../../dist",
+    "start": "node care/server/demo-gateway.mjs",
+    "start:legacy": "node care/server/index.mjs",
+    "test": "node --test care/server/*.test.mjs care/web/src/voice/*.test.js",
+    "typecheck": "tsc -p care/web/tsconfig.json",
+    "verify:deploy": "node care/deploy/verify.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.883.0",
+    "express": "5.2.1",
+    "lucide-react": "0.468.0",
+    "pg": "8.21.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.15",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3",
+    "vite": "6.4.5"
+  }
+}
