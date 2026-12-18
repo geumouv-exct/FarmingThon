@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동행AI · SOS 최단거리 119 출동 시연</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #f3f6f9;
+      color: #182b39;
+      padding: 20px;
+    }
+    .wrap {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #d8e1e8;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(24, 43, 57, 0.06);
+    }
+    .header {
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      background: #f4f7f9;
+      border-bottom: 1px solid #e4ebf0;
+    }
+    .header.dispatching { background: #fdecee; color: #c82b40; }
+    .header.arrived { background: #e8f7f1; color: #007d70; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(24, 43, 57, 0.08);
+      color: #182b39;
+      white-space: nowrap;
+    }
+    #map { width: 100%; height: 520px; }
+    .footer-bar {
+      padding: 11px 16px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #fafbfc;
+      border-top: 1px solid #e4ebf0;
+    }
+    .dist-road { color: #007d70; font-weight: 700; }
+    .dist-fallback { color: #b45309; font-weight: 700; }
+    .side { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .side h3 { font-size: 14px; margin-bottom: 6px; }
+    .btn-group { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.88; }
+    .btn-sos { background: #c82b40; color: #fff; text-align: left; }
+    .btn-sos small { display: block; font-weight: 400; font-size: 11px; opacity: 0.9; margin-top: 2px; }
+    .btn-reset { background: #e8eef3; color: #182b39; }
+    .rank-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #f6f8fa;
+      border: 1px solid #e6ecf1;
+    }
+    .rank-item span:last-child { white-space: nowrap; }
+    .rank-item.selected {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1d4ed8;
+      font-weight: 700;
+    }
+    .note { font-size: 11px; color: #5b6d7c; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 왼쪽: 실제 지도 영역 -->
+    <div class="card">
+      <div id="statusHeader" class="header">
+        <span id="statusText">서울 중구 119 연계 관제 지도 (대기 중)</span>
+        <span class="badge">시연용 가상 위치 · 모의 출동</span>
+      </div>
+      <div id="map"></div>
+      <div class="footer-bar">
+        <span id="targetInfo">어르신 SOS 버튼을 눌러 모의 출동을 확인하세요.</span>
+        <span id="distInfo">-</span>
+      </div>
+    </div>
+
+    <!-- 오른쪽: 시연 조작 및 거리 비교 패널 -->
+    <div class="card side">
+      <div>
+        <h3>1. 어르신 SOS 발생 시연</h3>
+        <div class="btn-group">
+          <button class="btn-sos" onclick="triggerSos('kim-youngsoon')">
+            🚨 김영순 어르신 SOS (78·여)
+            <small>서울 중구 약수동 (가상 위치)</small>
+          </button>
+          <button class="btn-sos" onclick="triggerSos('lee-jeongja')">
+            🚨 이정자 어르신 SOS (74·여)
+            <small>서울 중구 중림동 (가상 위치)</small>
+          </button>
+          <button class="btn-sos" onclick="triggerSos('park-youngsu')">
+            🚨 박영수 어르신 SOS (81·남)
+            <small>서울 중구 을지로3가 (가상 위치)</small>
+          </button>
+          <button class="btn-reset" onclick="resetDemo()">조치 완료 · 대기 화면으로 복귀</button>
+        </div>
+      </div>
+
+      <div>
+        <h3>2. 119 안전센터 거리 계산 결과</h3>
+        <p id="rankNote" class="note" style="margin-bottom:6px;">
+          SOS 발생 시 실제 도로 거리(OSRM) 기준으로 계산합니다.
+        </p>
+        <ul id="rankList" class="rank-list">
+          <li class="rank-item"><span>SOS 발생 시 자동 계산됩니다.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // CARTO 무료 API 키 (https://carto.com/basemaps/apikey 에서 발급 후 입력)
+    // 키 없이 열었을 때 "API KEY REQUIRED"가 뜨면 아래 따옴표 안에 키를 넣으세요.
+    const CARTO_API_KEY = "";
+
+    // 시연용 메타데이터 (좌표 수정 시 여기 숫자만 바꾸면 바로 반영됨)
+    const DISPATCH_META = {
+      region: "서울특별시 중구 (시연용 가상 배치)",
+      mapCenter: { lat: 37.5605, lng: 126.9965, zoom: 14 },
+      stations119: [
+        { id: "sindang-119", name: "신당119안전센터", unitCode: "중부-구급1호", address: "서울 중구 다산로8길 2", lat: 37.5529, lng: 127.0102 },
+        { id: "hoehyeon-119", name: "회현119안전센터", unitCode: "중부-구급2호", address: "서울 중구 소공로 30", lat: 37.5582, lng: 126.9818 },
+        { id: "chungmuro-119", name: "충무로119안전센터", unitCode: "중부-구급3호", address: "서울 중구 충무로 11", lat: 37.5624, lng: 126.9936 },
+        { id: "euljiro-119", name: "을지로119안전센터", unitCode: "중부-구급4호", address: "서울 중구 을지로45길 43", lat: 37.5658, lng: 127.0108 },
+        { id: "muhak-119", name: "무학119안전센터", unitCode: "중부-구급5호", address: "서울 중구 퇴계로 394", lat: 37.5650, lng: 127.0156 }
+      ],
+      seniorLocations: {
+        "kim-youngsoon": { seniorId: "kim-youngsoon", name: "김영순", age: 78, virtualAddress: "서울 중구 약수동 (시연 가상 위치)", lat: 37.5562, lng: 127.0135 },
+        "lee-jeongja": { seniorId: "lee-jeongja", name: "이정자", age: 74, virtualAddress: "서울 중구 중림동 (시연 가상 위치)", lat: 37.5596, lng: 126.9735 },
+        "park-youngsu": { seniorId: "park-youngsu", name: "박영수", age: 81, virtualAddress: "서울 중구 을지로3가 (시연 가상 위치)", lat: 37.5658, lng: 126.9922 }
+      }
+    };
+
+    // 1) 실제 지도(CARTO Voyager) 생성
+    const map = L.map("map").setView(
+      [DISPATCH_META.mapCenter.lat, DISPATCH_META.mapCenter.lng],
+      DISPATCH_META.mapCenter.zoom
+    );
+    const cartoUrl =
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" +
+      (CARTO_API_KEY ? `?key=${encodeURIComponent(CARTO_API_KEY)}` : "");
+
+    L.tileLayer(cartoUrl, {
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+      subdomains: "abcd",
+      maxZoom: 19
+    }).addTo(map);
+
+    // 119 고정 마커
+    DISPATCH_META.stations119.forEach((st) => {
+      const icon = L.divIcon({
+        className: "",
+        html: `<div style="background:#1d4ed8;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);">🚒 ${st.name.replace("119안전센터", "")}</div>`,
+        iconSize: [86, 26],
+        iconAnchor: [43, 13]
+      });
+      L.marker([st.lat, st.lng], { icon })
+        .bindPopup(`<b>${st.name}</b><br/>${st.address}<br/>${st.unitCode}`)
+        .addTo(map);
+    });
+
+    // 어르신 고정 마커
+    Object.values(DISPATCH_META.seniorLocations).forEach((sr) => {
+      const icon = L.divIcon({
+        className: "",
+        html: `<div style="background:#007d70;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);">🏠 ${sr.name}</div>`,
+        iconSize: [74, 26],
+        iconAnchor: [37, 13]
+      });
+      L.marker([sr.lat, sr.lng], { icon })
+        .bindPopup(`<b>${sr.name} (${sr.age}세)</b><br/>${sr.virtualAddress}`)
+        .addTo(map);
+    });
+
+    const dynamicLayer = L.layerGroup().addTo(map);
+    let rafId = 0;
+    let runSeq = 0;
+
+    // Haversine 직선 거리 계산 (소수점 유지 / 정수 반올림)
+    function haversineRawMeters(a, b) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(Math.min(1, h)));
+    }
+
+    function haversineMeters(a, b) {
+      return Math.round(haversineRawMeters(a, b));
+    }
+
+    // 119 센터 5곳 → 어르신 실제 도로 거리 일괄 조회 (OSRM Table API), 실패 시 직선 폴백
+    async function fetchRoadDistances(stations, senior) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        const coords = [...stations, senior].map((p) => `${p.lng},${p.lat}`).join(";");
+        const sourceIdx = stations.map((_, i) => i).join(";");
+        const destIdx = stations.length;
+        const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=${sourceIdx}&destinations=${destIdx}&annotations=distance,duration`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.code === "Ok" && Array.isArray(data.distances) && data.distances.length === stations.length) {
+            return stations.map((st, i) => {
+              const roadDist = data.distances[i]?.[0];
+              const roadDur = data.durations?.[i]?.[0];
+              const straightDist = haversineMeters(senior, st);
+              if (typeof roadDist === "number" && Number.isFinite(roadDist) && roadDist >= 0) {
+                return {
+                  station: st,
+                  distanceMeters: Math.round(roadDist),
+                  durationSeconds:
+                    typeof roadDur === "number" && Number.isFinite(roadDur) && roadDur >= 0
+                      ? Math.round(roadDur)
+                      : null,
+                  straightMeters: straightDist,
+                  isRoad: true
+                };
+              }
+              return {
+                station: st,
+                distanceMeters: straightDist,
+                durationSeconds: null,
+                straightMeters: straightDist,
+                isRoad: false
+              };
+            });
+          }
+        }
+      } catch (_) {
+      } finally {
+        clearTimeout(timer);
+      }
+
+      return stations.map((st) => {
+        const straightDist = haversineMeters(senior, st);
+        return {
+          station: st,
+          distanceMeters: straightDist,
+          durationSeconds: null,
+          straightMeters: straightDist,
+          isRoad: false
+        };
+      });
+    }
+
+    // 실제 도로 경로 좌표·거리·시간 조회 (OSRM Route API), 실패 시 직선 폴백
+    async function fetchRoute(from, to) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (res.ok) {
+          const data = await res.json();
+          const route = data?.routes?.[0];
+          const coords = route?.geometry?.coordinates;
+          if (data?.code === "Ok" && Array.isArray(coords) && coords.length >= 2) {
+            return {
+              path: coords.map(([lng, lat]) => [lat, lng]),
+              distanceMeters:
+                typeof route.distance === "number" && Number.isFinite(route.distance)
+                  ? Math.round(route.distance)
+                  : null,
+              durationSeconds:
+                typeof route.duration === "number" && Number.isFinite(route.duration)
+                  ? Math.round(route.duration)
+                  : null,
+              isRoad: true
+            };
+          }
+        }
+      } catch (_) {
+      } finally {
+        clearTimeout(timer);
+      }
+
+      const steps = 40;
+      return {
+        path: Array.from({ length: steps + 1 }, (_, i) => {
+          const t = i / steps;
+          return [from.lat + (to.lat - from.lat) * t, from.lng + (to.lng - from.lng) * t];
+        }),
+        distanceMeters: haversineMeters(from, to),
+        durationSeconds: null,
+        isRoad: false
+      };
+    }
+
+    // 경로 누적 거리(실제 미터) 기준 보간 (위치 + 현재 구간 인덱스 반환)
+    function interpolateAlongPath(path, progress) {
+      if (path.length === 0) return { pos: [37.5605, 126.9965], index: 0 };
+      if (path.length === 1 || progress <= 0) return { pos: path[0], index: 0 };
+      if (progress >= 1) return { pos: path[path.length - 1], index: path.length - 1 };
+
+      const segs = [];
+      let total = 0;
+      for (let i = 1; i < path.length; i++) {
+        const d = haversineRawMeters(
+          { lat: path[i - 1][0], lng: path[i - 1][1] },
+          { lat: path[i][0], lng: path[i][1] }
+        );
+        segs.push(d);
+        total += d;
+      }
+      if (total === 0) return { pos: path[0], index: 0 };
+
+      let target = total * progress;
+      for (let i = 0; i < segs.length; i++) {
+        if (target <= segs[i] || i === segs.length - 1) {
+          const ratio = segs[i] === 0 ? 0 : target / segs[i];
+          return {
+            pos: [
+              path[i][0] + (path[i + 1][0] - path[i][0]) * ratio,
+              path[i][1] + (path[i + 1][1] - path[i][1]) * ratio
+            ],
+            index: i
+          };
+        }
+        target -= segs[i];
+      }
+      return { pos: path[path.length - 1], index: path.length - 1 };
+    }
+
+    async function triggerSos(seniorId) {
+      cancelAnimationFrame(rafId);
+      dynamicLayer.clearLayers();
+      const currentRun = ++runSeq;
+
+      const senior = DISPATCH_META.seniorLocations[seniorId];
+      if (!senior) return;
+
+      const header = document.getElementById("statusHeader");
+      const distInfoEl = document.getElementById("distInfo");
+      const rankNoteEl = document.getElementById("rankNote");
+
+      header.className = "header dispatching";
+      document.getElementById("statusText").textContent = "🚨 SOS 감지 · 실제 도로 기준 최단 119 계산 중...";
+      document.getElementById("targetInfo").textContent = `대상: ${senior.name} 어르신 (${senior.virtualAddress})`;
+      distInfoEl.className = "";
+      distInfoEl.textContent = "실제 도로 경로 계산 중...";
+      rankNoteEl.textContent = "119 센터별 실제 도로 거리(OSRM) 조회 중...";
+      document.getElementById("rankList").innerHTML =
+        `<li class="rank-item"><span>도로 거리를 불러오고 있습니다...</span></li>`;
+
+      // 1) 실제 도로 거리로 119 순위 계산
+      const ranked = (await fetchRoadDistances(DISPATCH_META.stations119, senior))
+        .sort((a, b) => a.distanceMeters - b.distanceMeters);
+      if (currentRun !== runSeq) return;
+
+      const roadCount = ranked.filter((item) => item.isRoad).length;
+      if (roadCount === ranked.length) {
+        rankNoteEl.textContent = "기준: 실제 도로 거리 (OSRM)";
+      } else if (roadCount === 0) {
+        rankNoteEl.textContent = "기준: 직선 거리 대체 (OSRM 연결 실패)";
+      } else {
+        rankNoteEl.textContent = "기준: 실제 도로 우선 (일부 직선 대체)";
+      }
+
+      document.getElementById("rankList").innerHTML = ranked
+        .map(
+          (item, idx) => `
+          <li class="rank-item ${idx === 0 ? "selected" : ""}">
+            <span>${idx === 0 ? "✅ 최단 · " : `${idx + 1}. `}${item.station.name}</span>
+            <span>${item.isRoad ? "도로" : "직선"} ${item.distanceMeters}m</span>
+          </li>`
+        )
+        .join("");
+
+      const nearest = ranked[0];
+      document.getElementById("statusText").textContent =
+        `🚨 SOS 감지 · 최단 ${nearest.station.name}(${nearest.station.unitCode}) 경로 확인 중...`;
+
+      // 강조 원
+      L.circleMarker([senior.lat, senior.lng], {
+        radius: 22, color: "#c82b40", fillColor: "#c82b40", fillOpacity: 0.25, weight: 3
+      }).addTo(dynamicLayer);
+      L.circleMarker([nearest.station.lat, nearest.station.lng], {
+        radius: 18, color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.2, weight: 3
+      }).addTo(dynamicLayer);
+
+      map.fitBounds(
+        [[nearest.station.lat, nearest.station.lng], [senior.lat, senior.lng]],
+        { padding: [55, 55], maxZoom: 17 }
+      );
+
+      // 2) 선정된 최단 119의 실제 도로 경로 조회
+      const routeResult = await fetchRoute(nearest.station, senior);
+      if (currentRun !== runSeq) return;
+
+      const { path, isRoad } = routeResult;
+      const totalMeters = routeResult.distanceMeters ?? nearest.distanceMeters;
+      const etaMin =
+        routeResult.durationSeconds !== null
+          ? Math.max(1, Math.ceil(routeResult.durationSeconds / 60))
+          : Math.max(1, Math.ceil(totalMeters / 500));
+      const routeLabel = isRoad ? "실제 도로 경로" : "직선 대체 경로";
+
+      distInfoEl.className = isRoad ? "dist-road" : "dist-fallback";
+      document.getElementById("statusText").textContent =
+        `🚨 SOS 감지 · 최단 ${nearest.station.name}(${nearest.station.unitCode}) 출동 중`;
+
+      // 실제 도로 우회 구간까지 한눈에 보이도록 지도 범위 맞춤
+      const routeBounds = L.polyline(path)
+        .getBounds()
+        .extend([nearest.station.lat, nearest.station.lng])
+        .extend([senior.lat, senior.lng]);
+      map.fitBounds(routeBounds, { padding: [55, 55], maxZoom: 17 });
+
+      L.polyline(path, { color: "#c82b40", weight: 4, dashArray: "8 8", opacity: 0.5 }).addTo(dynamicLayer);
+      const passedLine = L.polyline([path[0]], { color: "#c82b40", weight: 5 }).addTo(dynamicLayer);
+
+      const ambulanceIcon = L.divIcon({
+        className: "",
+        html: `<div style="font-size:28px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));">🚑</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      const ambulance = L.marker(path[0], { icon: ambulanceIcon, zIndexOffset: 1000 }).addTo(dynamicLayer);
+
+      const durationMs = 7000;
+      const start = performance.now();
+
+      function animate(now) {
+        if (currentRun !== runSeq) return;
+        const t = Math.min(1, (now - start) / durationMs);
+        const { pos, index } = interpolateAlongPath(path, t);
+        ambulance.setLatLng(pos);
+        passedLine.setLatLngs(t >= 1 ? path : [...path.slice(0, index + 1), pos]);
+
+        const remain = Math.max(0, Math.round(totalMeters * (1 - t)));
+        if (t < 1) {
+          distInfoEl.textContent =
+            `남은 거리 ${remain}m / 총 ${totalMeters}m (예상 ${etaMin}분 · ${routeLabel})`;
+          rafId = requestAnimationFrame(animate);
+        } else {
+          header.className = "header arrived";
+          document.getElementById("statusText").textContent =
+            `✅ ${nearest.station.name} 구급대 · ${senior.name} 어르신 위치 도착 완료 (시연)`;
+          distInfoEl.textContent = `도착 완료 · 총 ${totalMeters}m (${routeLabel})`;
+        }
+      }
+      rafId = requestAnimationFrame(animate);
+    }
+
+    function resetDemo() {
+      runSeq++;
+      cancelAnimationFrame(rafId);
+      dynamicLayer.clearLayers();
+      map.setView(
+        [DISPATCH_META.mapCenter.lat, DISPATCH_META.mapCenter.lng],
+        DISPATCH_META.mapCenter.zoom
+      );
+      const header = document.getElementById("statusHeader");
+      header.className = "header";
+      document.getElementById("statusText").textContent = "서울 중구 119 연계 관제 지도 (대기 중)";
+      document.getElementById("targetInfo").textContent = "어르신 SOS 버튼을 눌러 모의 출동을 확인하세요.";
+      const distInfoEl = document.getElementById("distInfo");
+      distInfoEl.className = "";
+      distInfoEl.textContent = "-";
+      document.getElementById("rankNote").textContent = "SOS 발생 시 실제 도로 거리(OSRM) 기준으로 계산합니다.";
+      document.getElementById("rankList").innerHTML =
+        `<li class="rank-item"><span>SOS 발생 시 자동 계산됩니다.</span></li>`;
+    }
+  </script>
+</body>
+</html>
