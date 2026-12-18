@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:https';
@@ -12,10 +12,8 @@ import { createCallService } from './calls.mjs';
 import { addRecord, now, people, questions, readRecords, seedDemo, senior, seoulDate, services, text, toRequest } from './domain.mjs';
 import { createMediaStore } from './media.mjs';
 import { openStore } from './store.mjs';
-import { analyzeVoice } from './voice.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const workspace = existsSync(join(root, '../voice_model.py')) ? resolve(root, '..') : root;
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
 const nextStatus = { accepted: 'pending', completed: 'accepted' };
 const mediaTypes = new Set(['audio/webm', 'audio/mp4', 'audio/wav', 'audio/mpeg', 'image/jpeg', 'image/png', 'image/webp']);
@@ -49,14 +47,12 @@ function location(value) {
 }
 
 export async function createApp({ env = process.env, file, demo = env.CARE_DEMO !== '0' } = {}) {
-  const db = await openStore({ file: file ?? env.CARE_DB ?? join(workspace, 'data/donghaeng.sqlite'), databaseUrl: env.DATABASE_URL });
+  const db = await openStore({ file: file ?? env.CARE_DB ?? join(root, 'data/donghaeng.sqlite'), databaseUrl: env.DATABASE_URL });
   if (demo) await seedDemo(db);
   const auth = createAuth(demo, env);
   const app = express();
   app.disable('x-powered-by');
-  const model = env.CARE_VOICE_MODEL;
-  const python = env.CARE_PYTHON ?? 'python3.12';
-  const mediaDir = resolve(env.CARE_MEDIA_DIR ?? join(workspace, 'data/care-media'));
+  const mediaDir = resolve(env.CARE_MEDIA_DIR ?? join(root, 'data/care-media'));
   if (env.CARE_S3_BUCKET && !/^[a-f0-9]{64}$/i.test(env.CARE_MEDIA_KEY ?? '')) {
     throw new Error('S3에 미디어를 저장할 때는 CARE_MEDIA_KEY에 32바이트 16진수 키를 지정하세요.');
   }
@@ -137,8 +133,8 @@ export async function createApp({ env = process.env, file, demo = env.CARE_DEMO 
   });
 
   app.get('/api/care', async (req, res) => {
-    const [checks, bookings, callRecords, signals] = await Promise.all(
-      ['condition', 'booking', 'call', 'signal'].map(kind => readRecords(db, kind)),
+    const [checks, bookings, callRecords] = await Promise.all(
+      ['condition', 'booking', 'call'].map(kind => readRecords(db, kind)),
     );
     const days = Array.from({ length: 7 }, (_, index) => {
       const day = seoulDate(new Date(Date.now() - (6 - index) * 86400000));
@@ -146,8 +142,7 @@ export async function createApp({ env = process.env, file, demo = env.CARE_DEMO 
     });
     res.json({
       profile: people[senior], latest: checks[0] ?? null, days, bookings, calls: callRecords,
-      signals: req.role === 'manager' ? signals : [],
-      voiceEnabled: calls.enabled, modelEnabled: Boolean(model),
+      voiceEnabled: calls.enabled,
       questions, services,
     });
   });
@@ -216,34 +211,6 @@ export async function createApp({ env = process.env, file, demo = env.CARE_DEMO 
     }
     res.status(201).json({ id });
   });
-
-  app.post('/api/analysis', restrict('manager'),
-    express.raw({ type: 'application/octet-stream', limit: '8mb' }), async (req, res) => {
-      if (!model) return res.status(503).json({ error: '음성 분석 모델을 설정해 주세요.' });
-      if (!Buffer.isBuffer(req.body) || req.body.subarray(0, 4).toString() !== 'RIFF' ||
-          req.body.subarray(8, 12).toString() !== 'WAVE') return res.status(400).json({ error: 'WAV 파일을 올려 주세요.' });
-      let result;
-      try {
-        result = await analyzeVoice(req.body, { root: workspace, model, python });
-      } catch (error) {
-        console.error('음성 분석 실패', error.code ?? error.name);
-        return res.status(422).json({ error: '음성을 분석하지 못했어요. 모델 설정과 녹음을 확인해 주세요.' });
-      }
-      const id = randomUUID();
-      const day = seoulDate();
-      await addRecord(db, id, senior, 'signal', { ...result, day });
-      if (result.dataset_kind === 'observational' && Number.isFinite(result.depression_score_estimate)) {
-        const history = await readRecords(db, 'signal');
-        const days = Array.from({ length: 14 }, (_, index) => seoulDate(new Date(Date.now() - (13 - index) * 86400000)));
-        const scores = days.map(date => history.find(entry => entry.day === date && entry.dataset_kind === 'observational')?.depression_score_estimate);
-        const shift = scores.every(Number.isFinite) &&
-          (scores.slice(7).reduce((a, b) => a + b, 0) - scores.slice(0, 7).reduce((a, b) => a + b, 0)) / 7 >= 15;
-        if (shift || result.depression_score_estimate >= 70) {
-          await addAlert(day + '-signal', senior, '음성 분석 참고 신호가 감지됐어요. 케어매니저의 확인이 필요해요.');
-        }
-      }
-      return res.status(201).json(result);
-    });
 
   let mediaKey;
   async function loadMediaKey() {

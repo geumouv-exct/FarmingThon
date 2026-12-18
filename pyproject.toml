@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "farmingthon-voice-emotion"
+version = "0.1.0"
+description = "Four-class Korean voice emotion inference with Keras and PyTorch"
+requires-python = ">=3.11"
+dependencies = [
+  "keras==3.16.0",
+  "torch==2.15.0",
+  "numpy>=1.26,<3",
+  "librosa==0.11.0",
+  "soundfile>=0.12.1,<1",
+  "h5py>=3.11,<4",
+]
+
+[project.scripts]
+voice-emotion = "voice_emotion.__main__:main"
+
+[tool.setuptools]
+packages = ["voice_emotion"]
+
+[tool.setuptools.package-data]
+voice_emotion = ["model.keras", "metadata.json"]

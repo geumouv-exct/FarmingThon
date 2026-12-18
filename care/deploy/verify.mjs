@@ -43,7 +43,7 @@ async function verify(desktop, senior) {
   const firstState = await readState(desktop, keys.desktopKey);
   const { generation, phoneKeys } = firstState;
   const seniorIds = Object.keys(seniors);
-  assert.deepEqual(Object.keys(phoneKeys).sort(), seniorIds.sort(), '어르신별 링크 세 개를 받아야 합니다.');
+  assert.deepEqual(Object.keys(phoneKeys).sort(), seniorIds.sort(), '모든 어르신의 링크를 받아야 합니다.');
   assert.equal(new Set(Object.values(phoneKeys)).size, seniorIds.length, '어르신별 연결 토큰이 중복되었습니다.');
 
   const send = async (origin, key, seniorId, command) => (await fetchSite(origin, `${demo}/events`, {

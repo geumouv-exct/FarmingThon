@@ -4,19 +4,19 @@ Node.js는 React 시연 화면을 제공하고 REST 요청을 FastAPI로 전달�
 
 ## 실행
 
-Node.js 22.13 이상에서 `frontbackend` 폴더에 터미널을 열고 실행합니다.
+Node.js 22.13 이상에서 `integrated` 폴더에 터미널을 열고 실행합니다.
 
 ```sh
 npm ci
 npm run build
-python3 -m venv .venv
-.venv/bin/python -m pip install -r care/requirements-demo.txt
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r care/requirements-demo.txt .
 npm start
 ```
 
 `npm start`는 Node.js 시연 서버와 로컬 FastAPI 서버를 함께 시작합니다. 기본 웹 포트는 4173이고, FastAPI는 서버 내부의 `127.0.0.1:8000`에서 실행됩니다. 포트는 각각 `PORT`, `CARE_API_PORT`로 지정합니다. REST API 명세는 웹 주소의 `/docs`에서 볼 수 있습니다.
 
-PC에서는 `http://localhost:4173/?view=demo`를 엽니다. 케어매니저 목록에서 김영순, 이정자, 박영수 어르신의 나이와 성별을 확인하고 상세 페이지를 열 수 있습니다. 보호자 화면에서 날짜별 점수, 안부 통화 문답과 조치 기록을 펼쳐 볼 수 있습니다. SOS는 어르신·케어매니저·보호자 화면 모두에서 요청할 수 있습니다. 실제 스마트폰으로 시연할 때는 서버 실행 시 `CARE_HOST=0.0.0.0`과 `CARE_PUBLIC_URL`에 PC의 Wi-Fi 주소를 지정하고, **스마트폰 연결**에서 원하는 어르신의 주소를 복사합니다. 기본 시연 데이터베이스는 `data/care-demo.sqlite`입니다.
+PC에서는 `http://localhost:4173/?view=demo`를 엽니다. 케어매니저 목록에서 16명에 대한 긴급도별 순위와 등급을 확인하고 상세 페이지를 열 수 있습니다. 보호자 화면에서 날짜별 점수, 안부 통화 문답과 조치 기록을 펼쳐 볼 수 있습니다. SOS는 어르신·케어매니저·보호자 화면 모두에서 요청할 수 있습니다. 실제 스마트폰으로 시연할 때는 서버 실행 시 `CARE_HOST=0.0.0.0`과 `CARE_PUBLIC_URL`에 PC의 Wi-Fi 주소를 지정하고, **스마트폰 연결**에서 원하는 어르신의 주소를 복사합니다. 기본 시연 데이터베이스는 `data/care-demo.sqlite`입니다.
 
 `.venv/bin/python -m unittest care.test_demo_api`로 시연 API를 검증합니다.
 
@@ -47,7 +47,7 @@ PC에서는 `http://localhost:4173/?view=demo`를 엽니다. 케어매니저 목
 - **데이터 저장** — 기본 SQLite에서 실행합니다. `DATABASE_URL`이 있으면 PostgreSQL을 사용합니다. `CARE_S3_BUCKET`과 `CARE_MEDIA_KEY`를 설정하면 새 미디어를 S3에 저장합니다. 키는 32바이트를 16진수로 표기합니다. AWS 리전과 인증은 AWS SDK 설정을 따릅니다. EC2·RDS·S3는 배포 시 연결합니다.
 - **TLS** — `CARE_TLS_CERT`와 `CARE_TLS_KEY`로 신뢰 가능한 인증서를 지정하거나 배포 환경의 HTTPS 종료 지점을 사용합니다. `CARE_PUBLIC_URL`은 공개 배포 또는 전화 콜백에 사용하는 외부 주소입니다.
 - **실제 일반 전화** — `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `CARE_CALL_TO`, 공개 HTTPS `CARE_PUBLIC_URL`을 설정하면 예약한 시각에 지정한 전화번호로 발신합니다. 한국어 Google STT/TTS를 사용한 문답과 미응답·도움 요청 기록을 구현했습니다. 기관 회선에서의 실제 발신은 검증이 필요합니다. [TwiML 음성 인식](https://www.twilio.com/docs/voice/twiml/gather), [TwiML 음성 합성](https://www.twilio.com/docs/voice/twiml/say/text-speech)
-- **음성 모델** — `CARE_PYTHON`에 TensorFlow 의존성이 설치된 Python 경로, `CARE_VOICE_MODEL`에 기존 체크포인트 폴더를 지정합니다. 케어매니저의 **케어콜 → 음성 분석**에서 WAV 파일을 분석하며, 합성 학습 모델은 참고 결과만 표시합니다. 보고서의 감정 라벨과 실제 고령층 성능을 재현하려면 해당 라벨의 독립 평가 자료가 필요합니다. 실제 전화 음성 스트림의 연속 감정 분석은 별도 연동이 필요합니다.
+- **음성 모델** — 통합 시연의 어르신 화면에서만 답변을 분석합니다. [통화 및 분석 안내](../README.md)를 참고하세요.
 - **기관·외부 서비스** — 전용 단말 펌웨어, 119 자동 신고, 현장 출동, 공공데이터 실연동, 서비스 업체 확정, 정기 리포트 외부 발송, 유언장 자동 전사·공증은 운영 환경의 연동 사항입니다. 화면에서 제공하는 현장 확인은 케어매니저의 내부 기록이며 예약은 팀의 처리 기록입니다.
 
 ## 검증

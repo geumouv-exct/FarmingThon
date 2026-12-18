@@ -5,13 +5,67 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from care import google_voice
 from care.demo_api import DEFAULT_SENIOR_ID, SENIORS, clock_ms, create_app, event_level
 
 
 class CareDemoTest(unittest.TestCase):
+    def test_senior_questions_and_speech_access(self):
+        self.assertEqual([q['section'] for q in google_voice.QUESTIONS], ['정서'] * 4 + ['육체'] * 2)
+        for i, q in enumerate(google_voice.QUESTIONS):
+            self.assertTrue(google_voice.PROMPTS[f'ask-{i}'].endswith(q.get('spoken', q['question'])))
+        with TemporaryDirectory() as temp, TestClient(create_app(database=Path(temp) / 'demo.sqlite')) as client:
+            keys = client.post('/api/care-demo/sessions').json()
+            desktop = {'Authorization': 'Bearer ' + keys['desktopKey']}
+            phone = {'Authorization': 'Bearer ' + keys['phoneKey']}
+            path = '/api/care-demo/speech/'
+            self.assertEqual(client.post(path + 'ask-0', headers=desktop).status_code, 403)
+            self.assertEqual(client.post(path + 'arbitrary', headers=phone).status_code, 404)
+            with patch.object(google_voice, 'prompt_audio', return_value=b'mp3') as synth:
+                audio = client.post(path + 'ask-4', headers=phone)
+                synth.assert_called_once_with('ask-4')
+                self.assertEqual(audio.headers['content-type'], 'audio/mpeg')
+                self.assertEqual(audio.content, b'mp3')
+
+    def test_six_voice_answers_only_share_completion(self):
+        with TemporaryDirectory() as temp, TestClient(create_app(database=Path(temp) / 'demo.sqlite')) as client:
+            keys = client.post('/api/care-demo/sessions').json()
+            phone = {'Authorization': 'Bearer ' + keys['phoneKey']}
+            def finish(count, voice):
+                command = {'type': 'call', 'id': 'c' * 32, 'answerCount': count, 'voiceOnly': voice}
+                return client.post('/api/care-demo/events', headers=phone, json={'generation': 0, 'command': command})
+            self.assertEqual(finish(5, False).status_code, 422)
+            self.assertEqual(finish(7, True).status_code, 422)
+            events = finish(6, True).json()['events']
+            self.assertEqual(len(events), 1)
+            self.assertEqual((events[0]['kind'], events[0]['answerCount']), ('call', 6))
+            self.assertTrue({'scenario', 'level', 'emotion_percentages', 'transcript'}.isdisjoint(events[0]))
+
+    def test_analysis_is_phone_only_and_not_shared_with_desktop(self):
+        with TemporaryDirectory() as temp, TestClient(create_app(database=Path(temp) / 'demo.sqlite')) as client:
+            keys = client.post('/api/care-demo/sessions').json()
+            desktop = {'Authorization': 'Bearer ' + keys['desktopKey']}
+            phone = {'Authorization': 'Bearer ' + keys['phoneKey']}
+            path = '/api/care-demo/analysis'
+            self.assertEqual(client.post(path).status_code, 404)
+            self.assertEqual(client.post(path, headers=desktop).status_code, 403)
+            self.assertEqual(client.post(path, headers=phone).status_code, 415)
+            self.assertEqual(client.post(path, headers={**phone, 'Content-Type': 'audio/wav'},
+                                         content=b'bad').status_code, 422)
+            command = {'type': 'call', 'id': 'a' * 32, 'answerCount': 1, 'voiceOnly': True,
+                       'emotion_percentages': {'happy': 100}, 'transcript': 'private'}
+            response = client.post('/api/care-demo/events', headers=phone,
+                                   json={'generation': 0, 'command': command})
+            self.assertEqual(response.status_code, 200)
+            events = client.get('/api/care-demo/state', headers=desktop).json()['events']
+            self.assertEqual(len(events), 1)
+            self.assertTrue(events[0]['voiceOnly'])
+            self.assertTrue({'scenario', 'emotion_percentages', 'transcript'}.isdisjoint(events[0]))
+
     def test_sos_source_is_shared_and_duplicate_requests_keep_the_original_source(self):
         with TemporaryDirectory() as temp, TestClient(create_app(database=Path(temp) / 'demo.sqlite')) as client:
             keys = client.post('/api/care-demo/sessions').json()
@@ -36,7 +90,7 @@ class CareDemoTest(unittest.TestCase):
                 self.assertEqual(completed['source'], source)
                 self.assertGreaterEqual(completed['action']['time'], completed['acknowledgedAt'])
 
-    def test_three_phone_links_are_scoped_to_their_senior(self):
+    def test_all_phone_links_are_scoped_to_their_senior(self):
         with TemporaryDirectory() as temp, TestClient(create_app(database=Path(temp) / 'demo.sqlite')) as client:
             keys = client.post('/api/care-demo/sessions').json()
             desktop = {'Authorization': 'Bearer ' + keys['desktopKey']}
@@ -50,7 +104,7 @@ class CareDemoTest(unittest.TestCase):
                 return client.post('/api/care-demo/events', headers=headers,
                                    json={'generation': 0, 'seniorId': senior_id, 'command': command})
 
-            first, second, third = SENIORS
+            first, second, third, *others = SENIORS
             self.assertEqual(submit(phones[first], second, type='sos').status_code, 403)
             first_event = submit(phones[first], type='sos').json()['events'][0]
             second_event = submit(phones[second], type='sos').json()['events'][0]
@@ -66,6 +120,9 @@ class CareDemoTest(unittest.TestCase):
                 state = client.get('/api/care-demo/state', headers=phone).json()
                 self.assertEqual(state['seniorId'], expected_id)
                 self.assertNotIn('phoneKeys', state)
+                if expected_id in others:
+                    self.assertEqual(state['events'], [])
+                    continue
                 self.assertEqual(len(state['events']), 1)
                 self.assertEqual(state['events'][0]['seniorId'], expected_id)
                 if expected_id == second:
@@ -89,7 +146,7 @@ class CareDemoTest(unittest.TestCase):
                 self.assertEqual(response.json()['seniorId'], DEFAULT_SENIOR_ID)
                 self.assertEqual(response.json()['events'][0]['seniorId'], DEFAULT_SENIOR_ID)
                 state = client.get('/api/care-demo/state', headers={'Authorization': 'Bearer legacy-desktop'}).json()
-                self.assertEqual(len(state['phoneKeys']), 3)
+                self.assertEqual(len(state['phoneKeys']), len(SENIORS))
                 self.assertEqual(state['phoneKeys'][DEFAULT_SENIOR_ID], 'legacy-phone')
 
     def test_both_roles_share_decisions_and_actions_after_restart(self):

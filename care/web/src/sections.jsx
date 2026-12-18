@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, HeartHandshake, Image,
-  Mic, PhoneCall, Upload, Volume2 } from 'lucide-react';
+  Mic, PhoneCall, Volume2 } from 'lucide-react';
 import { localTime, today } from './shared.js';
 
 const bookingLabels = { requested: '요청됨', confirmed: '예약 확인', completed: '이용 완료' };
@@ -148,7 +148,6 @@ function Services({ data, role }) {
 
 function Calls({ data, demo }) {
   const [when, setWhen] = useState('');
-  const [wav, setWav] = useState(null);
   const { run, busy, notice } = useAction();
   const care = data.care;
   return <div className="feature-grid">
@@ -170,20 +169,7 @@ function Calls({ data, demo }) {
         </div>{item.sample && <small className="pill">시뮬레이션</small>}</li>)}</ul>
       </div>
     </Panel>
-    <Panel title="음성 분석" icon={Activity} description="녹음 파일에서 감정 분류와 모델의 상태 추정치를 확인해요.">
-      <div className="section-body">
-        {care?.modelEnabled ? <form className="inline-form" onSubmit={event => {
-          event.preventDefault();
-          if (wav) run(() => data.change('/analysis', 'POST', wav, true), '음성 분석을 완료했어요.');
-        }}><label>음성 파일 <input type="file" accept=".wav,audio/wav" required onChange={event => setWav(event.target.files[0])}/></label>
-          <button className="button primary" disabled={!wav || busy}><Upload size={16}/>분석</button>
-        </form> : <p className="muted">TensorFlow 모델 경로가 설정되면 WAV 분석을 사용할 수 있어요.</p>}
-        <ul className="record-list">{care?.signals?.map(item => <li key={item.id} className="record-row"><div>
-          <strong>{item.emotion_ko}{Number.isFinite(item.depression_score_estimate) && ' · 추정치 ' + Math.round(item.depression_score_estimate) + '점'}</strong>
-          <p>{item.day} · {item.dataset_kind === 'synthetic' ? '합성 학습 모델' : '모델 참고 신호'}</p>
-        </div></li>)}</ul>
-      </div>
-    </Panel><div className="feature-notice"><Message {...notice}/></div>
+    <div className="feature-notice"><Message {...notice}/></div>
   </div>;
 }
 

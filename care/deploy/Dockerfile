@@ -16,14 +16,17 @@ USER node
 EXPOSE 4173
 CMD ["node", "care/server/demo-gateway.mjs"]
 
-FROM python:3.14-slim AS api
+FROM python:3.12-slim AS api
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 CARE_HOST=0.0.0.0 PORT=8000 CARE_DB=/data/care-demo.sqlite
 COPY care/requirements-demo.txt ./care/requirements-demo.txt
-RUN pip install --no-cache-dir -r care/requirements-demo.txt \
+COPY pyproject.toml ./
+COPY voice_emotion ./voice_emotion
+RUN pip install --no-cache-dir -r care/requirements-demo.txt . \
     && mkdir -p /data && chown 10001:10001 /data
-COPY care/demo_api.py ./care/demo_api.py
-COPY care/shared/care-demo.json ./care/shared/care-demo.json
+COPY care/demo_api.py care/member_records.py care/google_voice.py care/mood.py care/interpret.py care/suwon.py care/triage.py care/voice_grade.py ./care/
+COPY care/shared/care-demo.json care/shared/senior-call.json ./care/shared/
+ENV KERAS_HOME=/tmp/keras NUMBA_CACHE_DIR=/tmp/numba
 USER 10001:10001
 EXPOSE 8000
 CMD ["python", "-m", "care.demo_api"]

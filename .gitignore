@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+*.egg-info/
+build/
+dist/
+*.wav
+.env
+.DS_Store
+node_modules/
+data/
+*.sqlite*
+care/deploy/.env

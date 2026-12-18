@@ -54,7 +54,10 @@ app.use((req, res, next) => {
     response.on('error', error => res.destroy(error));
     response.pipe(res);
   });
-  upstream.setTimeout(10000, () => upstream.destroy(new Error('FastAPI response timed out')));
+  const timeout = req.path === '/api/care-demo/analysis' ? 120000 :
+    req.path === '/api/care-demo/screen-turn' ? 40000 :
+    req.path.startsWith('/api/care-demo/speech/') ? 30000 : 10000;
+  upstream.setTimeout(timeout, () => upstream.destroy(new Error('FastAPI response timed out')));
   upstream.on('error', error => {
     if (res.destroyed) return;
     if (res.headersSent) res.destroy(error);
@@ -67,8 +70,8 @@ app.use((req, res, next) => {
 app.use(express.static(dist, { index: false }));
 app.get('/', (_req, res) => deployedIndex === null ? res.sendFile(indexFile) : res.type('html').send(deployedIndex));
 
-const localPython = join(root, '.venv/bin/python');
-const python = process.env.CARE_DEMO_PYTHON || (existsSync(localPython) ? localPython : join(root, '../.venv/bin/python'));
+const python = process.env.CARE_DEMO_PYTHON || process.env.CARE_PYTHON ||
+  ['.venv/bin/python', '../runs/voice-model-env/bin/python'].map(path => join(root, path)).find(existsSync) || 'python3';
 const backend = externalApi ? null : spawn(python, ['-m', 'care.demo_api'], {
   cwd: root,
   env: { ...process.env, CARE_HOST: apiHost, PORT: String(apiPort) },

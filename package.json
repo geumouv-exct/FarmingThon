@@ -9,7 +9,7 @@
     "build": "cd care/web && vite build --outDir ../../dist",
     "start": "node care/server/demo-gateway.mjs",
     "start:legacy": "node care/server/index.mjs",
-    "test": "node --test care/server/*.test.mjs",
+    "test": "node --test care/server/*.test.mjs care/web/src/voice/*.test.js",
     "typecheck": "tsc -p care/web/tsconfig.json",
     "verify:deploy": "node care/deploy/verify.mjs"
   },

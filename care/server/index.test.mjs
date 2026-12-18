@@ -31,6 +31,12 @@ test('a phone request is saved once and advances through the manager and family 
   }
   const session = role => request('/session', 'POST', { role }).then(([, data]) => data.token);
   const [senior, manager, guardian] = await Promise.all(['senior', 'manager', 'guardian'].map(session));
+  for (const token of [manager, guardian]) {
+    const [, view] = await request('/care', 'GET', undefined, token);
+    assert.equal('signals' in view, false);
+    assert.equal('modelEnabled' in view, false);
+    assert.equal((await request('/analysis', 'POST', {}, token))[0], 404);
+  }
   const id = randomUUID();
   const [created, original] = await request('/requests', 'POST', { id, source: '스마트폰' }, senior);
   assert.equal(created, 201);

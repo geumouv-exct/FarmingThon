@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { DemoCommand, DemoSnapshot, SeniorId } from '../../shared/care-demo';
+import type { ChartData, Member, Ratios, VoiceResult, Grade, DemoCommand, DemoSnapshot, SeniorId } from '../../shared/care-demo';
 
 const sessionStorageKey = 'donghaeng-care-demo';
 const pairingKey = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -13,7 +13,7 @@ async function request<T>(path: string, options: RequestInit = {}, key?: string)
   const response = await fetch(`/api/care-demo${path}`, {
     ...options,
     headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body ? { 'Content-Type': options.body instanceof Blob ? 'audio/wav' : 'application/json' } : {}),
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
     },
   });
@@ -41,8 +41,48 @@ export function rememberDemoKeys(keys: DemoKeys) {
   catch { /* The current page can continue when storage is disabled. */ }
 }
 
-export function createDemoSession() {
+export function savedBook(key: string) {
+  try { return sessionStorage.getItem('care-book-' + key); } catch { return null; }
+}
+
+export async function createDemoSession(oldKey?: string) {
+  const book = oldKey && savedBook(oldKey);
+  if (book) {
+    try {
+      return await request<DemoKeys>('/sessions', { method: 'POST', headers: {'X-Member-Book': book} });
+    } catch (error) {
+      if (!(error instanceof DemoRequestError && error.status === 404)) throw error;
+      sessionStorage.removeItem('care-book-' + oldKey);
+      throw new Error('기록 연결이 만료되었습니다. 다시 연결하면 새 시연을 시작합니다.');
+    }
+  }
   return request<DemoKeys>('/sessions', { method: 'POST' });
+}
+
+export type EmotionScores = Record<'happy' | 'calm' | 'sad' | 'angry', number>;
+
+export type VoiceReply = {emotion_probabilities?: Ratios; emotion_percentages: EmotionScores | null; transcript?: string; stt_error?: boolean};
+
+export function screenTurn(key: string, callId: string, file: Blob, step: number, generation: number, preview: boolean, signal: AbortSignal) {
+  return request<{urgent: true; sent: boolean; support: boolean; pain?: number; transcript?: string; checks?: string[]} | {urgent: false; transcript: string; emotional: Grade | null; pain: number | null; locations: string[]; checks: string[]; contact: boolean | null}>(
+    `/screen-turn?callId=${callId}&step=${step}&generation=${generation}&preview=${preview}`, {
+      method: 'POST', body: file, signal: AbortSignal.any([signal, AbortSignal.timeout(39000)]),
+    }, key);
+}
+
+export function analyzeRecording(key: string, file: Blob, signal: AbortSignal, transcribe = true) {
+  return request<VoiceReply>('/analysis?transcribe=' + transcribe, {
+    method: 'POST', body: file, signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
+  }, key);
+}
+
+export async function getSpeech(key: string, line: string, signal: AbortSignal) {
+  const response = await fetch('/api/care-demo/speech/' + encodeURIComponent(line), {
+    method: 'POST', headers: {Authorization: 'Bearer ' + key},
+    signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+  });
+  if (!response.ok) throw new Error('음성 안내를 가져오지 못했어요.');
+  return response.arrayBuffer();
 }
 
 export async function demoPhoneOrigin(): Promise<string> {
@@ -58,6 +98,10 @@ export function demoPhoneAddress(origin: string, phoneKey: string): string {
   return address.href;
 }
 
+export function readChart(key: string, id: string, signal: AbortSignal) {
+  return request<ChartData>('/members/' + encodeURIComponent(id) + '/chart', {signal}, key);
+}
+
 export function useDemoConnection(key: string) {
   const [snapshot, setSnapshot] = useState<DemoSnapshot | null>(null);
   const [online, setOnline] = useState(false);
@@ -66,6 +110,9 @@ export function useDemoConnection(key: string) {
   const [busy, setBusy] = useState(false);
 
   function receive(value: DemoSnapshot) {
+    if (value.bookKey) {
+      try { sessionStorage.setItem('care-book-' + key, value.bookKey); } catch { /* Tab storage unavailable. */ }
+    }
     setSnapshot(previous => previous && previous.version > value.version ? previous : value);
     setOnline(true);
   }
@@ -95,15 +142,17 @@ export function useDemoConnection(key: string) {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [key]);
 
-  async function send(command: DemoCommand, seniorId?: SeniorId) {
+  async function send(command: DemoCommand, seniorId?: SeniorId, onVoice?: (value: VoiceResult) => void) {
     if (!snapshot || busy || expired) return false;
     setBusy(true);
     setError('');
     try {
-      receive(await request<DemoSnapshot>('/events', {
+      const {voiceResult, previewApplied, ...updated} = await request<DemoSnapshot & {voiceResult?: VoiceResult; previewApplied?: boolean}>('/events', {
         method: 'POST', body: JSON.stringify({ command, generation: snapshot.generation, seniorId }),
-      }, key));
-      return true;
+      }, key);
+      if (voiceResult) onVoice?.(voiceResult);
+      receive(updated);
+      return previewApplied !== false;
     } catch (failure) {
       setError(failure instanceof DemoRequestError ? failure.message : '기록을 보내지 못했어요. 다시 시도해 주세요.');
       return false;
@@ -112,5 +161,13 @@ export function useDemoConnection(key: string) {
     }
   }
 
-  return { snapshot, online, expired, error, busy, send };
+  async function addMember(member: Member) {
+    const response = await request<{id: string; state: DemoSnapshot}>('/members', {
+      method: 'POST', body: JSON.stringify(member)
+    }, key);
+    receive(response.state);
+    return response.id;
+  }
+
+  return { snapshot, online, expired, error, busy, send, addMember };
 }
