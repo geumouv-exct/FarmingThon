@@ -115,7 +115,9 @@ type SeniorProps = {
   scenario: DemoScenario;
   step: number | null;
   disabled: boolean;
-  lastCall?: CareEvent;
+  lastCall?: Extract<CareEvent, { kind: 'call' }>;
+  reviewing: boolean;
+  back: () => void;
   latestSos?: Extract<CareEvent, { kind: 'sos' }>;
   start: () => void;
   advance: () => void;
@@ -123,7 +125,7 @@ type SeniorProps = {
   requestSos: () => void;
 };
 
-function SeniorScreen({ name, scenario, step, disabled, lastCall, latestSos, start, advance, end, requestSos }: SeniorProps) {
+function SeniorScreen({ name, scenario, step, disabled, lastCall, latestSos, start, advance, end, requestSos, reviewing, back }: SeniorProps) {
   const turn = step === null ? null : questions[step];
   const sosInProgress = !!latestSos && !latestSos.action;
   const showSos = latestSos && (sosInProgress || !lastCall || (latestSos.action?.time ?? latestSos.time) >= lastCall.time);
@@ -132,6 +134,8 @@ function SeniorScreen({ name, scenario, step, disabled, lastCall, latestSos, sta
   const sosMessage = latestSos?.action ? '케어매니저가 조치를 기록했어요.'
     : latestSos?.acknowledged ? '케어매니저가 확인 중이에요.' : '케어매니저의 확인을 기다리고 있어요.';
   const SosIcon = latestSos?.action ? Check : latestSos?.acknowledged ? PhoneCall : Siren;
+  const review = !turn && !showSos && reviewing && lastCall;
+  const last = step === questions.length - 1;
   return <div className="demo-senior-screen">
     {turn && step !== null ? <div className="demo-dialogue" aria-live="polite">
       <span className="demo-mascot" aria-hidden="true"/>
@@ -140,7 +144,20 @@ function SeniorScreen({ name, scenario, step, disabled, lastCall, latestSos, sta
       </div>
       <span>안부 도우미 · {step + 1} / {questions.length}</span>
       <h2>{turn.question}</h2>
-      <div className="demo-answer">어르신 예시 답변<p>{scenarios[scenario].answers[step].text}</p></div>
+      <div className="demo-answer">
+        <MessageCircleHeart size={30} aria-hidden="true"/>
+        예시 답변<p>{scenarios[scenario].answers[step].text}</p>
+      </div>
+    </div> : review ? <div className="demo-senior-greeting demo-senior-review">
+      <span className="demo-mascot" aria-hidden="true"/>
+      <h2 role="status">안부 통화를 마쳤어요</h2>
+      <p>케어매니저에게 안부를 전했어요.</p>
+      <details>
+        <summary>질문과 예시 답변 보기</summary>
+        {callAnswers(review).map((answer, index) => <div key={questions[index].signal}>
+          <strong>{questions[index].question}</strong>{answer.text}
+        </div>)}
+      </details>
     </div> : <div className="demo-senior-greeting" role="status">
       {showSos ? <>
         <span className="demo-halo" data-complete={!!latestSos.action}><SosIcon size={58} aria-hidden="true"/></span>
@@ -148,24 +165,27 @@ function SeniorScreen({ name, scenario, step, disabled, lastCall, latestSos, sta
         <p>{sosMessage}</p>
       </> : <>
         <span className="demo-mascot" aria-hidden="true"/>
-        <h2>{name} 어르신</h2>
-        <p>{lastCall ? '오늘 안부를 케어매니저에게 전했어요.' : '오늘 안부를 들려주세요.'}</p>
+        <h2>{name} 어르신, 안녕하세요!</h2>
+        <p>오늘 안부를 들려주세요.</p>
       </>}
     </div>}
     <div className="demo-call-controls">
-      {turn && step !== null ? <>
-        {step < questions.length - 1 && <button type="button" className="demo-button demo-primary" onClick={advance} disabled={disabled}>
-          다음 질문 <ArrowRight aria-hidden="true"/>
-        </button>}
-        <button type="button" className={`demo-button ${step === questions.length - 1 ? 'demo-primary' : 'demo-secondary'}`} onClick={end} disabled={disabled}>
+      {turn ? <div className="demo-call-buttons">
+        <button type="button" className="demo-button demo-danger" onClick={end} disabled={disabled}>
           <PhoneOff aria-hidden="true"/> 통화 종료
         </button>
-      </> : <button type="button" className="demo-button demo-primary" onClick={start} disabled={disabled}>
-        <PhoneCall aria-hidden="true"/> 안부 통화 시작
-      </button>}
+        <button type="button" className="demo-button demo-primary" onClick={last ? end : advance} disabled={disabled}>
+          {last ? '답변 완료' : '다음'} <ArrowRight aria-hidden="true"/>
+        </button>
+      </div> : review ? <button type="button" className="demo-button demo-primary" onClick={back}>처음으로</button> : <>
+        {!showSos && <p className="demo-call-guide">세 가지 안부 질문과 예시 답변을<br/>차례로 확인할 수 있어요.</p>}
+        <button type="button" className="demo-button demo-primary" onClick={start} disabled={disabled}>
+          <PhoneCall aria-hidden="true"/> 안부 통화 시작
+        </button>
+      </>}
       <SosRequestButton active={sosInProgress} disabled={disabled} request={requestSos}/>
       {turn && showSos && <p role="status">{sosMessage}</p>}
-      {!turn && !showSos && <p>시연용 SOS는 케어매니저에게 전달돼요.</p>}
+      {!turn && !showSos && !review && <p>시연용 SOS는 케어매니저에게 전달돼요.</p>}
     </div>
   </div>;
 }
@@ -391,10 +411,10 @@ function FamilyScreen({ seniorId, events, scores, hasToday, lastCall, pickSenior
   </>;
 }
 
-function DemoHeader({ brand, online }: { brand: ReactNode; online: boolean }) {
+function DemoHeader({ brand, online, status }: { brand: ReactNode; online: boolean; status: string }) {
   return <header className="demo-header"><div className="demo-header-inner">
     {brand}
-    <Connection online={online}/>
+    {online ? <span className="demo-connection" data-online="true" role="status">{status}</span> : <Connection online={false}/>}
   </div></header>;
 }
 
@@ -403,33 +423,40 @@ function DemoPhone({ brand, phoneKey }: { brand: ReactNode; phoneKey: string }) 
   const { snapshot, online, expired, busy, error, send } = useDemoConnection(key);
   const senior = snapshot?.seniorId ? seniors[snapshot.seniorId] : undefined;
   const [call, setCall] = useState<{ id: string; generation: number; step: number } | null>(null);
+  const [completedId, setCompletedId] = useState<string | null>(null);
   const active = call && call.generation === snapshot?.generation ? call : null;
   const latestSos = snapshot?.events.find(event => event.kind === 'sos');
   const lastCall = snapshot?.events.find(event => event.kind === 'call');
+  const reviewing = !!lastCall && lastCall.id === completedId;
 
   function start() {
     if (!snapshot) return;
+    setCompletedId(null);
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     setCall({ id, generation: snapshot.generation, step: 0 });
   }
 
   async function end() {
-    if (active && await send({ type: 'call', id: active.id, answerCount: active.step + 1 })) setCall(null);
+    if (active && await send({ type: 'call', id: active.id, answerCount: active.step + 1 })) {
+      setCompletedId(active.id);
+      setCall(null);
+    }
   }
 
-  return <div className="care-demo demo-phone">
-    <DemoHeader brand={brand} online={online}/>
+  return <div className="care-demo demo-phone"><div className="demo-phone-card">
+    <DemoHeader brand={brand} online={online} status={active ? '통화 중' : reviewing ? '통화 종료' : '안부 통화'}/>
     <main className="demo-phone-workspace">
       <h1 className="sr-only">어르신 안부 화면</h1>
       {(!key || error || (!online && !expired)) && <p className="demo-message" role={error ? 'alert' : 'status'}>
         {!key ? '컴퓨터에서 만든 스마트폰 연결 주소를 열어 주세요.' : error || '컴퓨터의 시연 서버에 연결하고 있어요.'}
       </p>}
       {senior && <SeniorScreen name={senior.name} scenario={senior.defaultScenario} step={active?.step ?? null}
+        reviewing={reviewing} back={() => setCompletedId(null)}
         disabled={!online || busy || expired} lastCall={lastCall} latestSos={latestSos}
         start={start} advance={() => { if (active) setCall({ ...active, step: active.step + 1 }); }}
         end={() => void end()} requestSos={() => void send({ type: 'sos' })}/>}
     </main>
-  </div>;
+  </div></div>;
 }
 
 function PhonePairing({ phoneKeys }: { phoneKeys?: Record<SeniorId, string> }) {

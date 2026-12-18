@@ -279,17 +279,27 @@
 
 /* Standalone senior phone */
 .demo-phone {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(120deg, #eef3f7, #e7f1f1 60%, #dcefe9);
+  padding: 4dvh 0;
+}
+.demo-phone-card {
+  width: min(100%, 510px);
+  min-height: min(92dvh, 820px);
   background: white;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) 0 max(24px, env(safe-area-inset-bottom));
+  padding: 0 34px 30px;
+  border-radius: 32px;
+  box-shadow: 0 14px 50px #163a4d0e;
 }
-.demo-header-inner, .demo-phone-workspace { width: min(440px, calc(100% - 44px)); margin-inline: auto; }
-.demo-header-inner { height: 70px; display: flex; align-items: center; justify-content: space-between; }
-.demo-phone .brand { gap: 6px; font-size: 23px; letter-spacing: -.05em; }
+.demo-header-inner { height: 80px; display: flex; align-items: center; justify-content: space-between; }
+.demo-phone .brand { gap: 6px; font-size: 24px; letter-spacing: -.05em; }
+.demo-phone .brand-icon { width: 36px; }
 .demo-phone .brand-icon svg { display: none; }
 .demo-phone .brand-ai { color: inherit; margin: 0; }
-.demo-phone .demo-connection { font-size: 15px; }
+.demo-phone .demo-connection { font-size: 16px; }
 .demo-phone-workspace, .demo-senior-screen { display: flex; flex: 1; flex-direction: column; }
 .demo-senior-screen { text-align: center; gap: 22px; }
 .demo-senior-greeting, .demo-dialogue {
@@ -301,22 +311,35 @@
   padding: 12px 0;
 }
 .demo-mascot { width: clamp(115px, 23dvh, 182px); }
-.demo-senior-screen h2 { margin-top: 24px; font-size: clamp(27px, 8.6vw, 35px); letter-spacing: -.045em; line-height: 1.3; }
+.demo-senior-screen h2 { margin-top: 24px; font-size: clamp(26px, 7.4vw, 34px); letter-spacing: -.05em; line-height: 1.34; text-wrap: balance; }
 .demo-senior-greeting p { margin-top: 12px; font-size: clamp(20px, 6vw, 24px); color: #405564; line-height: 1.45; text-wrap: balance; }
-.demo-call-controls { display: grid; gap: 14px; }
-.demo-call-controls .demo-button { min-height: clamp(66px, 10dvh, 83px); font-size: 26px; border-radius: 22px; gap: 12px; }
+.demo-call-controls { display: grid; gap: 12px; }
+.demo-call-controls .demo-button { min-height: clamp(64px, 10dvh, 80px); font-size: 25px; border-radius: 21px; gap: 12px; }
 .demo-call-controls .demo-button svg { width: 27px; height: 27px; }
 .demo-call-controls .demo-danger { border: 2px solid #f4a8af; background: #fff3f3; }
 .demo-call-controls p { font-size: 16px; color: var(--demo-muted); line-height: 1.5; text-wrap: balance; }
+.demo-call-controls .demo-call-guide { font-size: 19px; color: #395466; }
+.demo-call-controls > .demo-danger { min-height: 54px; font-size: 20px; border-radius: 17px; gap: 8px; }
+.demo-call-controls > .demo-danger svg { width: 22px; height: 22px; }
+.demo-call-buttons { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
+.demo-call-buttons .demo-button { font-size: clamp(19px, 5.6vw, 24px); padding-inline: 4px; gap: 6px; white-space: nowrap; }
+.demo-call-buttons .demo-button svg { width: 1.1em; height: 1.1em; }
+.demo-senior-review .demo-mascot { width: 86px; }
+.demo-senior-review h2 { font-size: clamp(25px, 7vw, 29px); }
+.demo-senior-review p { font-size: 19px; }
+.demo-senior-review details { margin-top: 26px; width: 100%; padding: 17px; border: 1px solid #dbe9e6; border-radius: 18px; text-align: left; line-height: 1.5; font-size: 18px; }
+.demo-senior-review summary { cursor: pointer; font-weight: 650; }
+.demo-senior-review details div { margin-top: 15px; }
+.demo-senior-review strong { display: block; color: var(--demo-green); }
 .demo-dialogue { color: var(--demo-green); font-size: 18px; font-weight: 600; }
-.demo-dialogue .demo-mascot { width: clamp(68px, 13dvh, 108px); }
-.demo-progress { display: flex; gap: 5px; margin: 15px 0 9px; }
-.demo-progress span { height: 6px; width: 23px; border-radius: 5px; background: #dce6e7; }
+.demo-dialogue .demo-mascot { width: clamp(84px, 15dvh, 126px); }
+.demo-progress { display: flex; gap: 6px; margin: 18px 0 10px; }
+.demo-progress span { height: 6px; width: 30px; border-radius: 6px; background: #dce6e7; }
 .demo-progress span[data-complete=true] { background: var(--demo-green); }
-.demo-dialogue h2 { max-width: 10em; color: var(--demo-ink); font-size: clamp(24px, 8vw, 31px); margin-top: 13px; text-wrap: balance; }
-.demo-answer { width: 100%; margin-top: 22px; padding: 17px 10px; background: #edf7f5; border-radius: 20px; }
-.demo-answer p { font-size: clamp(19px, 5.7vw, 23px); margin-top: 7px; color: var(--demo-ink); line-height: 1.4; text-wrap: balance; }
-.demo-dialogue + .demo-call-controls .demo-button { min-height: clamp(56px, 8.5dvh, 69px); font-size: 23px; }
+.demo-dialogue h2 { max-width: 12em; color: var(--demo-ink); font-size: clamp(26px, 7vw, 32px); margin-top: 18px; }
+.demo-answer { width: 100%; margin-top: 26px; padding: 20px 14px; background: #eef8f6; border-radius: 22px; color: #006f62; font-size: 21px; }
+.demo-answer svg { display: block; margin: 0 auto 8px; }
+.demo-answer p { font-size: 19px; font-weight: 500; margin-top: 6px; color: var(--demo-ink); line-height: 1.5; text-wrap: balance; }
 .demo-halo {
   display: grid;
   place-items: center;
@@ -329,14 +352,22 @@
   box-shadow: 0 0 0 16px #ffe4e6, 0 0 0 32px #fff5f5;
 }
 .demo-halo[data-complete=true] { background: #008371; box-shadow: 0 0 0 16px #d9f5ec, 0 0 0 32px #effaf6; }
+@media (max-width: 550px), (max-height: 610px) {
+  .demo-phone { padding: 0; background: white; }
+  .demo-phone-card { min-height: 100dvh; padding: env(safe-area-inset-top) 22px max(22px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; }
+  .demo-header-inner { height: 66px; }
+}
+@media (max-width: 340px) { .demo-call-buttons svg { display: none; } }
 @media (max-height: 720px) {
   .demo-header-inner { height: 56px; }
-  .demo-phone { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .demo-phone-card { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .demo-mascot { width: 122px; }
+  .demo-senior-greeting h2 { margin-top: 12px; }
   .demo-senior-screen, .demo-call-controls { gap: 10px; }
   .demo-dialogue h2 { font-size: 25px; }
   .demo-answer { padding-block: 10px; margin-top: 12px; }
   .demo-dialogue .demo-mascot { width: 62px; }
-  .demo-dialogue + .demo-call-controls .demo-button { font-size: 21px; min-height: 54px; }
+  .demo-call-buttons .demo-button { min-height: 56px; }
 }
 @media (max-height: 610px) {
   .demo-dialogue { padding: 0; }
